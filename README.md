@@ -14,6 +14,7 @@
 - 📝 **Script Processing**: Automatically cleans emotional cues and stage directions
 - 🎯 **Professional Output**: Generates high-quality WAV audio files
 - 🛠️ **Standalone Tools**: Includes utility scripts for audio processing
+- 🤖 **AI Story Conversion**: Convert any story text into drama script format using Google Gemini
 
 ## 🚀 Quick Start
 
@@ -21,6 +22,7 @@
 
 - Python 3.8 or higher
 - Deepgram API key ([Get one here](https://console.deepgram.com/))
+- Google API key ([Get one here](https://makersuite.google.com/app/apikey)) - for story conversion feature
 
 ### Installation
 
@@ -116,6 +118,60 @@ The `clean_text()` function automatically removes stage directions:
 ```python
 # Input: "(Sad voice) I guess I'll just go home."
 # Output: "I guess I'll just go home."
+```
+
+### AI Story Conversion
+
+The new story conversion feature allows you to convert any story text into a drama script format using Google Gemini.
+
+#### Using the Story Converter
+
+```python
+from storyteller.example import convert_story_to_drama_script
+
+# Your story text
+story = """
+Sarah was walking through the forest when she heard a strange noise behind her.
+She turned around quickly, but there was nothing there. The wind rustled the leaves
+above her head. "Hello?" she called out nervously. A voice replied from somewhere
+in the trees: "Don't be afraid, Sarah. I've been waiting for you."
+"""
+
+# Convert to drama script
+drama_script = convert_story_to_drama_script(story)
+
+# The result will be a list of dictionaries like:
+# [
+#     {"character": "NARRATOR", "line": "Sarah was walking through the forest..."},
+#     {"character": "SARAH", "line": "(nervously) Hello?"},
+#     {"character": "MYSTERIOUS VOICE", "line": "Don't be afraid, Sarah..."}
+# ]
+```
+
+#### Testing the Story Converter
+
+Run the test script to try the conversion feature:
+
+```bash
+python test_story_conversion.py
+```
+
+This will:
+1. Test the conversion with a sample story
+2. Allow you to input your own story for conversion
+3. Display the generated drama script
+
+#### Integration with Audio Generation
+
+Once you have a converted drama script, you can use it with the audio generation:
+
+```python
+# Convert your story
+drama_script = convert_story_to_drama_script(your_story)
+
+# Replace the DRAMA_SCRIPT in example.py with your converted script
+# Then run the audio generation
+build_audio_drama()
 ```
 
 ## 🏗️ Project Structure
@@ -217,6 +273,22 @@ Combines multiple WAV files into a single audio file.
 
 #### `clean_text(text)`
 Removes stage directions and emotional cues from dialogue.
+
+#### `convert_story_to_drama_script(story_text)`
+Converts any story text into a drama script format using Google Gemini.
+
+**Parameters:**
+- `story_text` (str): The input story text to convert
+
+**Returns:**
+- `List[Dict[str, str]]`: A list of dictionaries with 'character' and 'line' keys
+
+**Example:**
+```python
+story = "Once upon a time, Alice found a magical book..."
+script = convert_story_to_drama_script(story)
+# Returns: [{"character": "NARRATOR", "line": "Once upon a time..."}, ...]
+```
 
 ### Configuration Functions
 
