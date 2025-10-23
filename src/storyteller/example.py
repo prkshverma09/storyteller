@@ -193,8 +193,37 @@ Make sure the JSON is valid and properly formatted.
 
 # --- MAIN ORCHESTRATION LOGIC ---
 
-def build_audio_drama():
+def build_audio_drama(story_text: str = None, drama_script: List[Dict[str, str]] = None):
+    """
+    Build an audio drama from either a story text or a pre-existing drama script.
+
+    Args:
+        story_text (str, optional): The story text to convert to drama script
+        drama_script (List[Dict[str, str]], optional): Pre-existing drama script
+
+    Returns:
+        bool: True if successful, False otherwise
+    """
     try:
+        # Determine which script to use
+        if story_text:
+            print("🎭 Converting story to drama script...")
+            script_to_use = convert_story_to_drama_script(story_text)
+            if not script_to_use:
+                print("❌ Failed to convert story to drama script")
+                return False
+            print(f"✅ Successfully converted story to {len(script_to_use)} script lines")
+        elif drama_script:
+            print("📝 Using provided drama script...")
+            script_to_use = drama_script
+        else:
+            print("📝 Using default DRAMA_SCRIPT...")
+            script_to_use = DRAMA_SCRIPT
+
+        if not script_to_use:
+            print("❌ No script available for audio generation")
+            return False
+
         # Initialize the Deepgram Client with API key
         deepgram = DeepgramClient(api_key=DEEPGRAM_API_KEY)
 
@@ -202,11 +231,11 @@ def build_audio_drama():
         if not os.path.exists(OUTPUT_DIR):
             os.makedirs(OUTPUT_DIR)
 
-        print("Starting audio generation, line by line...")
+        print(f"\n🎵 Starting audio generation for {len(script_to_use)} lines...")
         segment_files = [] # To store the paths of generated files
 
         # --- STEP 1: Generate Audio (Line by Line) ---
-        for i, entry in enumerate(DRAMA_SCRIPT):
+        for i, entry in enumerate(script_to_use):
             character = entry["character"]
             line = entry["line"]
 
@@ -262,19 +291,24 @@ def build_audio_drama():
             success = combine_audio_files(segment_files, FINAL_FILE)
             if success:
                 print(f"🎭 Final audio drama saved to '{FINAL_FILE}'")
+                print(f"📁 Individual segments saved in '{OUTPUT_DIR}' directory")
+                return True
             else:
                 print("❌ Failed to combine audio files")
                 print("You can manually combine them using ffmpeg:")
                 print(f"ffmpeg -i \"concat:{'|'.join(segment_files)}\" -acodec copy {FINAL_FILE}")
+                return False
         else:
             print("❌ No audio files were generated successfully")
+            return False
 
     except Exception as e:
-        print(f"An error occurred: {e}")
+        print(f"❌ An error occurred during audio generation: {e}")
+        return False
 
-def demo_story_conversion():
+def demo_story_to_audio():
     """
-    Demonstration function showing how to convert a story to drama script format.
+    Demonstration function showing how to convert a story to audio drama.
     """
     # Example story text
     sample_story = """
@@ -285,32 +319,76 @@ def demo_story_conversion():
     raced as she realized she wasn't alone in the forest.
     """
 
-    print("🎭 Converting story to drama script...")
-    print(f"Original story:\n{sample_story.strip()}\n")
+    print("🎭 StoryTeller Demo: Story to Audio Drama")
+    print("=" * 60)
+    print(f"📖 Original Story:\n{sample_story.strip()}\n")
 
-    # Convert the story to drama script format
-    drama_script = convert_story_to_drama_script(sample_story)
+    # Convert story to audio drama
+    success = build_audio_drama(story_text=sample_story)
 
-    if drama_script:
-        print("📝 Generated Drama Script:")
-        print("-" * 50)
-        for i, entry in enumerate(drama_script, 1):
-            character = entry["character"]
-            line = entry["line"]
-            print(f"{i:2d}. {character}: {line}")
-        print("-" * 50)
-
-        # You can now use this drama_script with the build_audio_drama function
-        # by replacing DRAMA_SCRIPT with the generated script
-        return drama_script
+    if success:
+        print("\n🎉 Demo completed successfully!")
+        print(f"📁 Check '{FINAL_FILE}' for the final audio drama")
+        print(f"📁 Check '{OUTPUT_DIR}' for individual audio segments")
     else:
-        print("❌ Failed to convert story to drama script")
-        return []
+        print("\n❌ Demo failed. Please check the error messages above.")
+
+    return success
+
+def demo_script_to_audio():
+    """
+    Demonstration function showing how to convert a pre-existing script to audio drama.
+    """
+    print("🎭 StoryTeller Demo: Script to Audio Drama")
+    print("=" * 60)
+
+    # Use the default DRAMA_SCRIPT
+    success = build_audio_drama(drama_script=DRAMA_SCRIPT)
+
+    if success:
+        print("\n🎉 Demo completed successfully!")
+        print(f"📁 Check '{FINAL_FILE}' for the final audio drama")
+        print(f"📁 Check '{OUTPUT_DIR}' for individual audio segments")
+    else:
+        print("\n❌ Demo failed. Please check the error messages above.")
+
+    return success
 
 # --- RUN THE ORCHESTRATOR ---
 if __name__ == "__main__":
-    # Uncomment the line below to test story conversion
-    # demo_story_conversion()
+    print("🎭 StoryTeller - AI Audio Drama Generator")
+    print("=" * 60)
+    print("Choose an option:")
+    print("1. Convert story text to audio drama (using Gemini)")
+    print("2. Convert existing script to audio drama")
+    print("3. Use default DRAMA_SCRIPT")
+    print()
 
-    # Run the original audio drama generation
-    build_audio_drama()
+    try:
+        choice = input("Enter your choice (1-3): ").strip()
+
+        if choice == "1":
+            # Demo: Story to Audio Drama
+            demo_story_to_audio()
+        elif choice == "2":
+            # Demo: Script to Audio Drama
+            demo_script_to_audio()
+        elif choice == "3":
+            # Use default script
+            print("📝 Using default DRAMA_SCRIPT...")
+            success = build_audio_drama()
+            if success:
+                print(f"\n🎉 Audio drama generated successfully!")
+                print(f"📁 Check '{FINAL_FILE}' for the final audio drama")
+            else:
+                print("\n❌ Failed to generate audio drama")
+        else:
+            print("❌ Invalid choice. Using default DRAMA_SCRIPT...")
+            build_audio_drama()
+
+    except KeyboardInterrupt:
+        print("\n\n👋 Goodbye!")
+    except Exception as e:
+        print(f"\n❌ Error: {e}")
+        print("Falling back to default DRAMA_SCRIPT...")
+        build_audio_drama()
