@@ -65,11 +65,11 @@ def extract_partial_script(response_text):
     try:
         # Find all complete JSON objects using regex
         import re
-        
+
         # Pattern to match complete JSON objects
         pattern = r'\{\s*"character"\s*:\s*"([^"]+)"\s*,\s*"line"\s*:\s*"([^"]+)"\s*\}'
         matches = re.findall(pattern, response_text)
-        
+
         if matches:
             script = []
             for character, line in matches:
@@ -78,11 +78,11 @@ def extract_partial_script(response_text):
                     "line": line
                 })
             return script
-        
+
         # Alternative: try to find objects with escaped quotes
         pattern2 = r'\{\s*"character"\s*:\s*"([^"]+)"\s*,\s*"line"\s*:\s*"([^"]*(?:\\.[^"]*)*)"\s*\}'
         matches2 = re.findall(pattern2, response_text)
-        
+
         if matches2:
             script = []
             for character, line in matches2:
@@ -93,9 +93,9 @@ def extract_partial_script(response_text):
                     "line": line
                 })
             return script
-        
+
         return []
-        
+
     except Exception as e:
         print(f"Error in extract_partial_script: {e}")
         return []
@@ -207,10 +207,10 @@ Return the complete JSON array without any additional text or formatting.
                 response_text = response_text[7:]
             if response_text.endswith("```"):
                 response_text = response_text[:-3]
-            
+
             # Clean up the response text
             response_text = response_text.strip()
-            
+
             # Try to fix common JSON issues
             if not response_text.startswith('['):
                 # Find the first '[' if it exists
@@ -219,7 +219,7 @@ Return the complete JSON array without any additional text or formatting.
                     response_text = response_text[start_idx:]
                 else:
                     raise ValueError("No JSON array found in response")
-            
+
             # Try to fix incomplete JSON by finding the last complete object
             if not response_text.endswith(']'):
                 # Find the last complete object
@@ -252,7 +252,7 @@ Return the complete JSON array without any additional text or formatting.
             print(f"❌ Failed to parse JSON response: {e}")
             print(f"Raw response length: {len(response_text)} characters")
             print(f"Raw response preview: {response_text[:500]}...")
-            
+
             # Try to extract partial script from malformed JSON
             try:
                 print("🔄 Attempting to extract partial script...")
@@ -262,7 +262,7 @@ Return the complete JSON array without any additional text or formatting.
                     return partial_script
             except Exception as extract_error:
                 print(f"❌ Failed to extract partial script: {extract_error}")
-            
+
             return []
         except ValueError as e:
             print(f"❌ Invalid response format: {e}")

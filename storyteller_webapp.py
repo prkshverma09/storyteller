@@ -213,12 +213,12 @@ def main():
                         if script:
                             progress_bar.progress(50)
                             status_text.text(f"Step 2: Generated {len(script)} script lines. Creating audio...")
-                            
+
                             # Show script preview
                             with st.expander("📝 Generated Drama Script", expanded=False):
                                 for i, entry in enumerate(script, 1):
                                     st.write(f"**{i}. {entry['character']}:** {entry['line']}")
-                            
+
                             # Step 2: Generate audio
                             success = build_audio_drama(drama_script=script)
 
