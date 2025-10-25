@@ -89,7 +89,7 @@ def get_audio_file_download_link(file_path, link_text="Download Audio"):
 
 def main():
     """Main Streamlit application."""
-    
+
     # Check API keys
     google_key, deepgram_key = check_api_keys()
 
