@@ -9,7 +9,10 @@ import os
 import sys
 import time
 import base64
+import json
+import wave
 from pathlib import Path
+from typing import List, Dict, Optional
 
 # Add the src directory to the Python path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
@@ -28,6 +31,7 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
+
 
 # Custom CSS for better styling
 st.markdown("""
@@ -161,7 +165,7 @@ def main():
         )
 
         # Generate button
-        col_btn1, col_btn2, col_btn3, col_btn4 = st.columns([1, 1, 1, 1])
+        col_btn1, col_btn2, col_btn3, col_btn4, col_btn5 = st.columns([1, 1, 1, 1, 1])
 
         with col_btn1:
             generate_audio = st.button("🎭 Generate Audio Drama", type="primary")
@@ -174,6 +178,9 @@ def main():
 
         with col_btn4:
             generate_all = st.button("✨ Generate All", type="secondary")
+
+        with col_btn5:
+            view_narration = st.button("🎬 View Narration", type="secondary")
 
         # Process generation
         if generate_audio:
@@ -395,6 +402,13 @@ def main():
                     except Exception as e:
                         st.error(f"❌ Error generating complete experience: {str(e)}")
 
+        # View narration
+        if view_narration:
+            if not story_text.strip():
+                st.error("Please enter a story first!")
+            else:
+                show_story_narration(story_text)
+
     with col2:
         # Recent files
         if os.path.exists("final_drama.wav"):
@@ -414,10 +428,250 @@ def main():
     st.markdown("---")
     st.markdown("""
     <div style="text-align: center; color: #666; padding: 2rem;">
-        <p>🎭 StoryTeller - Powered by Google Gemini & Deepgram</p>
-        <p>Transform your stories into professional audio dramas</p>
+        <p>🎭 StoryTeller - Powered by Google Gemini, Deepgram & Hailou AI</p>
+        <p>Transform your stories into immersive audio-visual experiences</p>
     </div>
     """, unsafe_allow_html=True)
+
+def show_story_narration(story_text: str):
+    """Show the immersive story narration interface."""
+
+    # Initialize session state for narration
+    if 'narration_scenes' not in st.session_state:
+        st.session_state.narration_scenes = []
+    if 'narration_script' not in st.session_state:
+        st.session_state.narration_script = []
+    if 'current_scene_index' not in st.session_state:
+        st.session_state.current_scene_index = 0
+    if 'audio_duration' not in st.session_state:
+        st.session_state.audio_duration = 0
+
+    st.markdown("---")
+    st.markdown("## 🎬 Immersive Story Narration")
+
+    # Check if we have generated content
+    has_audio = os.path.exists("final_drama.wav")
+    has_images = len(st.session_state.narration_scenes) > 0
+
+    if not has_audio or not has_images:
+        st.info("🔄 Generating complete story experience for narration...")
+
+        # Generate images if not available
+        if not has_images:
+            with st.spinner("🎨 Generating story images..."):
+                try:
+                    from storyteller.image_generator import StoryImageGenerator
+                    generator = StoryImageGenerator()
+                    scenes = generator.generate_story_images(story_text, max_images=5)
+                    st.session_state.narration_scenes = scenes
+                    st.success(f"✅ Generated {len(scenes)} scenes")
+                except Exception as e:
+                    st.error(f"❌ Error generating images: {e}")
+                    return
+
+        # Generate audio if not available
+        if not has_audio:
+            with st.spinner("🎵 Generating audio drama..."):
+                try:
+                    script = convert_story_to_drama_script(story_text)
+                    if script:
+                        success = build_audio_drama(drama_script=script)
+                        if success:
+                            st.session_state.narration_script = script
+                            st.success("✅ Generated audio drama")
+                        else:
+                            st.error("❌ Failed to generate audio")
+                            return
+                    else:
+                        st.error("❌ Failed to convert story to script")
+                        return
+                except Exception as e:
+                    st.error(f"❌ Error generating audio: {e}")
+                    return
+
+        # Calculate audio duration
+        try:
+            with wave.open("final_drama.wav", 'rb') as wav_file:
+                frames = wav_file.getnframes()
+                sample_rate = wav_file.getframerate()
+                st.session_state.audio_duration = frames / float(sample_rate)
+        except Exception as e:
+            st.warning(f"Could not determine audio duration: {e}")
+            st.session_state.audio_duration = 60  # Default fallback
+
+    # Show narration interface
+    show_narration_interface()
+
+def show_narration_interface():
+    """Show the main narration interface."""
+
+    scenes = st.session_state.narration_scenes
+    script = st.session_state.narration_script
+    current_scene = st.session_state.current_scene_index
+
+    if not scenes:
+        st.warning("No scenes available for narration.")
+        return
+
+    # Audio controls
+    st.markdown("### 🎵 Audio Controls")
+
+    col1, col2, col3 = st.columns([2, 1, 1])
+
+    with col1:
+        # Audio player
+        if os.path.exists("final_drama.wav"):
+            with open("final_drama.wav", "rb") as f:
+                audio_bytes = f.read()
+            st.audio(audio_bytes, format="audio/wav")
+
+    with col2:
+        st.metric("Duration", f"{st.session_state.audio_duration:.1f}s")
+        st.metric("Scenes", len(scenes))
+
+    with col3:
+        if st.button("🔄 Reset"):
+            st.session_state.current_scene_index = 0
+            st.rerun()
+
+    # Scene navigation
+    st.markdown("### 🎬 Scene Navigation")
+
+    col1, col2, col3, col4 = st.columns([1, 1, 1, 1])
+
+    with col1:
+        if st.button("⏮️ First"):
+            st.session_state.current_scene_index = 0
+            st.rerun()
+
+    with col2:
+        if st.button("⬅️ Previous"):
+            if st.session_state.current_scene_index > 0:
+                st.session_state.current_scene_index -= 1
+                st.rerun()
+
+    with col3:
+        if st.button("Next ➡️"):
+            if st.session_state.current_scene_index < len(scenes) - 1:
+                st.session_state.current_scene_index += 1
+                st.rerun()
+
+    with col4:
+        if st.button("Last ⏭️"):
+            st.session_state.current_scene_index = len(scenes) - 1
+            st.rerun()
+
+    # Scene progress
+    progress = (current_scene + 1) / len(scenes)
+    st.progress(progress)
+    st.caption(f"Scene {current_scene + 1} of {len(scenes)}")
+
+    # Current scene display
+    if 0 <= current_scene < len(scenes):
+        scene_data = scenes[current_scene]
+
+        st.markdown("### 🎭 Current Scene")
+
+        # Scene container with enhanced styling
+        st.markdown(f"""
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                    color: white; padding: 2rem; border-radius: 15px; margin: 1rem 0;
+                    box-shadow: 0 10px 30px rgba(0,0,0,0.3);">
+            <h3 style="color: #ffd700; margin-bottom: 1rem;">
+                Scene {current_scene + 1}: {scene_data['scene_description']}
+            </h3>
+        </div>
+        """, unsafe_allow_html=True)
+
+        # Scene images
+        col_img, col_info = st.columns([2, 1])
+
+        with col_img:
+            # Show beginning and end images if available
+            if scene_data.get('beginning_image_path') and os.path.exists(scene_data['beginning_image_path']):
+                st.image(scene_data['beginning_image_path'], use_column_width=True, caption="Scene Beginning")
+
+            if scene_data.get('end_image_path') and os.path.exists(scene_data['end_image_path']):
+                st.image(scene_data['end_image_path'], use_column_width=True, caption="Scene End")
+
+        with col_info:
+            # Scene information
+            st.markdown("**Scene Details:**")
+
+            # Timing
+            timing = scene_data.get('timing', 'unknown')
+            st.markdown(f"**Timing:** {timing.title()}")
+
+            # Key elements
+            elements = scene_data.get('key_elements', [])
+            if elements:
+                st.markdown("**Key Elements:**")
+                for element in elements[:5]:
+                    st.markdown(f"• {element}")
+
+            # Characters
+            characters = scene_data.get('character_descriptions', {})
+            if characters:
+                st.markdown("**Characters:**")
+                for char_name in characters.keys():
+                    st.markdown(f"• {char_name}")
+
+            # Visual style
+            visual_style = scene_data.get('visual_style', 'realistic')
+            st.markdown(f"**Style:** {visual_style.title()}")
+
+            # Mood
+            mood = scene_data.get('mood', 'neutral')
+            st.markdown(f"**Mood:** {mood.title()}")
+
+    # Scene gallery
+    st.markdown("### 🖼️ Scene Gallery")
+
+    # Create columns for scene thumbnails
+    cols = st.columns(min(3, len(scenes)))
+
+    for i, scene_data in enumerate(scenes):
+        col_idx = i % len(cols)
+
+        with cols[col_idx]:
+            # Scene thumbnail
+            if scene_data.get('beginning_image_path') and os.path.exists(scene_data['beginning_image_path']):
+                st.image(scene_data['beginning_image_path'], use_column_width=True)
+
+            # Scene info
+            st.markdown(f"**Scene {i + 1}**")
+            st.markdown(f"*{scene_data['scene_description'][:50]}...*")
+
+            # Click to go to scene
+            if st.button(f"Go to Scene {i + 1}", key=f"scene_{i}"):
+                st.session_state.current_scene_index = i
+                st.rerun()
+
+    # Script display
+    if script:
+        st.markdown("### 📝 Drama Script")
+
+        with st.expander("View Complete Script", expanded=False):
+            for i, entry in enumerate(script, 1):
+                character = entry.get('character', 'UNKNOWN')
+                line = entry.get('line', '')
+                st.markdown(f"**{i}. {character}:** {line}")
+
+        # Current scene script
+        if scenes and 0 <= current_scene < len(scenes):
+            st.markdown("**Current Scene Script:**")
+
+            # Estimate which script lines belong to current scene
+            lines_per_scene = len(script) // len(scenes) if len(scenes) > 0 else 0
+            start_line = current_scene * lines_per_scene
+            end_line = min(start_line + lines_per_scene, len(script))
+
+            for i in range(start_line, end_line):
+                if i < len(script):
+                    entry = script[i]
+                    character = entry.get('character', 'UNKNOWN')
+                    line = entry.get('line', '')
+                    st.markdown(f"• **{character}:** {line}")
 
 if __name__ == "__main__":
     main()

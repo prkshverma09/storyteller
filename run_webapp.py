@@ -12,6 +12,8 @@ def main():
     """Launch the StoryTeller web application."""
     print("🎭 StoryTeller Web Application Launcher")
     print("=" * 50)
+    print("✨ NEW: Immersive Story Narration with synchronized images and audio!")
+    print("=" * 50)
 
     # Check if we're in the right directory
     if not os.path.exists("storyteller_webapp.py"):
@@ -49,6 +51,7 @@ def main():
     print("  - Use Ctrl+C to stop the application")
     print("  - Refresh the page if it doesn't load")
     print("  - Check the terminal for any error messages")
+    print("  - Try the new '🎬 View Narration' feature for immersive storytelling!")
     print()
 
     try:

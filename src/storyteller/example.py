@@ -136,12 +136,159 @@ FINAL_FILE = "final_drama.wav"
 
 # --- HELPER FUNCTION ---
 
-def clean_text(text):
+def clean_text(text, preserve_emotions=True):
     """
-    Removes emotional cues and sound effect descriptions
-    (like (Sad voice), (Yelling), etc.) so the TTS doesn't try to read them.
+    Clean text for TTS processing, extracting emotional cues for SSML parameters.
+    
+    Args:
+        text (str): The text to clean
+        preserve_emotions (bool): Whether to extract emotional cues for SSML
+    
+    Returns:
+        tuple: (cleaned_text, ssml_params) where ssml_params is a dict of SSML parameters
     """
-    return re.sub(r'\([^)]*\)', '', text).strip()
+    # Always remove emotional cues from the spoken text
+    emotional_cues = re.findall(r'\(([^)]+)\)', text)
+    cleaned_text = re.sub(r'\([^)]*\)', '', text).strip()
+    
+    if not preserve_emotions or not emotional_cues:
+        return cleaned_text, {}
+    
+    # Convert emotional cues to SSML parameters
+    ssml_params = convert_emotions_to_ssml_params(emotional_cues)
+    
+    return cleaned_text, ssml_params
+
+def convert_emotions_to_ssml_params(emotional_cues):
+    """
+    Convert emotional cues to SSML parameters for Deepgram TTS.
+    
+    Args:
+        emotional_cues (list): List of emotional cue strings
+    
+    Returns:
+        dict: SSML parameters (pitch, rate, volume)
+    """
+    if not emotional_cues:
+        return {}
+    
+    # Combine all emotional cues
+    combined_emotion = ' '.join(emotional_cues).lower()
+    
+    # Default SSML parameters
+    ssml_params = {
+        'pitch': 'medium',
+        'rate': 'medium', 
+        'volume': 'medium'
+    }
+    
+    # Map emotions to SSML parameters
+    emotion_mappings = {
+        # Excited emotions - high pitch, fast rate
+        'excited': {'pitch': 'high', 'rate': 'fast'},
+        'happy': {'pitch': 'high', 'rate': 'fast'},
+        'cheerful': {'pitch': 'high', 'rate': 'fast'},
+        'enthusiastic': {'pitch': 'high', 'rate': 'fast'},
+        'playful': {'pitch': 'high', 'rate': 'fast'},
+        
+        # Sad emotions - low pitch, slow rate
+        'sad': {'pitch': 'low', 'rate': 'slow'},
+        'disappointed': {'pitch': 'low', 'rate': 'slow'},
+        'bored': {'pitch': 'low', 'rate': 'slow'},
+        'tired': {'pitch': 'low', 'rate': 'slow'},
+        'gloomy': {'pitch': 'low', 'rate': 'slow'},
+        
+        # Nervous emotions - fast rate
+        'nervous': {'rate': 'fast'},
+        'anxious': {'rate': 'fast'},
+        'worried': {'rate': 'fast'},
+        'scared': {'rate': 'fast'},
+        'frightened': {'rate': 'fast'},
+        
+        # Calm emotions - slow rate
+        'calm': {'rate': 'slow'},
+        'gentle': {'rate': 'slow'},
+        'reassuring': {'rate': 'slow'},
+        'serious': {'rate': 'slow'},
+        
+        # Loud emotions - loud volume, fast rate
+        'yelling': {'volume': 'loud', 'rate': 'fast'},
+        'shouting': {'volume': 'loud', 'rate': 'fast'},
+        'angry': {'volume': 'loud', 'rate': 'fast'},
+        'furious': {'volume': 'loud', 'rate': 'fast'},
+        
+        # Quiet emotions - soft volume
+        'whispering': {'volume': 'soft'},
+        'whisper': {'volume': 'soft'},
+        'quiet': {'volume': 'soft'},
+        'mumbling': {'volume': 'soft'},
+        
+        # Confident emotions - medium-high pitch
+        'confident': {'pitch': 'medium-high'},
+        'determined': {'pitch': 'medium-high'},
+        'uncertain': {'pitch': 'low', 'rate': 'slow'},
+        'hopeful': {'pitch': 'medium-high'},
+    }
+    
+    # Apply emotion mappings
+    for emotion, params in emotion_mappings.items():
+        if emotion in combined_emotion:
+            ssml_params.update(params)
+    
+    # Handle intensity modifiers
+    if 'very' in combined_emotion or 'extremely' in combined_emotion:
+        # Amplify the effects
+        if ssml_params['pitch'] == 'high':
+            ssml_params['pitch'] = 'x-high'
+        elif ssml_params['pitch'] == 'low':
+            ssml_params['pitch'] = 'x-low'
+        if ssml_params['rate'] == 'fast':
+            ssml_params['rate'] = 'x-fast'
+        elif ssml_params['rate'] == 'slow':
+            ssml_params['rate'] = 'x-slow'
+        if ssml_params['volume'] == 'loud':
+            ssml_params['volume'] = 'x-loud'
+        elif ssml_params['volume'] == 'soft':
+            ssml_params['volume'] = 'x-soft'
+    
+    elif 'slightly' in combined_emotion or 'a little' in combined_emotion:
+        # Reduce the effects
+        if ssml_params['pitch'] == 'high':
+            ssml_params['pitch'] = 'medium-high'
+        elif ssml_params['pitch'] == 'low':
+            ssml_params['pitch'] = 'medium-low'
+        if ssml_params['rate'] == 'fast':
+            ssml_params['rate'] = 'medium-fast'
+        elif ssml_params['rate'] == 'slow':
+            ssml_params['rate'] = 'medium-slow'
+    
+    return ssml_params
+
+def create_ssml_text(text, ssml_params):
+    """
+    Create SSML formatted text with emotional parameters for Deepgram TTS.
+    
+    Args:
+        text (str): The text to speak
+        ssml_params (dict): SSML parameters (pitch, rate, volume)
+    
+    Returns:
+        str: SSML formatted text
+    """
+    if not ssml_params:
+        return text
+    
+    # Create prosody tag with parameters
+    prosody_attrs = []
+    for param, value in ssml_params.items():
+        if value != 'medium':  # Skip default values
+            prosody_attrs.append(f'{param}="{value}"')
+    
+    if not prosody_attrs:
+        return text
+    
+    prosody_attr_string = ' '.join(prosody_attrs)
+    return f'<speak><prosody {prosody_attr_string}>{text}</prosody></speak>'
 
 def identify_characters(drama_script: List[Dict[str, str]]) -> Dict[str, Dict[str, Any]]:
     """
@@ -510,34 +657,41 @@ def combine_audio_files(input_files, output_file):
 
 def convert_story_to_drama_script(story_text: str) -> List[Dict[str, str]]:
     """
-    Convert a random story text into a drama script format using Google Gemini.
+    Convert a random story text into a drama script format using Google Gemini with enhanced emotional cues.
 
     Args:
         story_text (str): The input story text to convert
 
     Returns:
         List[Dict[str, str]]: A list of dictionaries with 'character' and 'line' keys,
-                             similar to the DRAMA_SCRIPT format
+                             similar to the DRAMA_SCRIPT format with emotional cues
     """
     try:
         # Configure Google Generative AI
         genai.configure(api_key=GOOGLE_API_KEY)
 
-        # Initialize the Gemini model
+        # Use Gemini 2.0 Flash for better emotional understanding and script generation
         model = genai.GenerativeModel('gemini-2.0-flash-001')
 
-        # Create a detailed prompt for the LLM
+        # Create an enhanced prompt for the LLM with detailed emotional guidance
         prompt = f"""
-You are a professional scriptwriter specializing in converting stories into dramatic scripts for audio production.
+You are a professional scriptwriter and voice acting director specializing in converting stories into dramatic scripts for audio production with rich emotional expression.
 
 Convert the following story text into a drama script format. The script should:
 
 1. Break the story into dialogue and narration
 2. Assign characters appropriate names (avoid generic names like "Person A")
 3. Include a NARRATOR for descriptive passages
-4. Add emotional cues in parentheses when appropriate (e.g., "(excited)", "(worried)", "(whispering)")
-5. Keep dialogue natural and engaging
-6. Ensure the script flows well for audio production
+4. Add detailed emotional cues in parentheses for EVERY dialogue line to guide voice actors
+5. Use specific emotional descriptors that voice models can interpret
+6. Keep dialogue natural and engaging
+7. Ensure the script flows well for audio production
+
+EMOTIONAL CUES GUIDELINES:
+- Use specific emotions like: (excited), (worried), (angry), (sad), (happy), (scared), (confident), (nervous), (bored), (frustrated), (surprised), (whispering), (yelling), (calm), (urgent), (mysterious), (playful), (serious), (gentle), (firm)
+- Combine emotions when appropriate: (excited and nervous), (sad and tired), (angry and frustrated)
+- Add intensity levels: (very excited), (slightly worried), (extremely angry)
+- Include speaking styles: (whispering), (yelling), (mumbling), (cheerfully), (gloomily), (enthusiastically)
 
 Story to convert:
 {story_text}
@@ -546,22 +700,26 @@ IMPORTANT: Return ONLY a valid JSON array. Do not include any text before or aft
 Each object must have exactly two fields: "character" and "line".
 Escape any quotes in the dialogue using backslashes.
 
-Example format:
+Example format with rich emotional cues:
 [
     {{"character": "NARRATOR", "line": "Once upon a time, in a small village..."}},
-    {{"character": "ALICE", "line": "(excited) I can\\'t believe we\\'re finally here!"}},
-    {{"character": "BOB", "line": "Me neither. This place is amazing."}}
+    {{"character": "ALICE", "line": "(excited and nervous) I can\\'t believe we\\'re finally here!"}},
+    {{"character": "BOB", "line": "(confidently) Me neither. This place is amazing."}},
+    {{"character": "ALICE", "line": "(worried and whispering) But I\\'m scared of the dark."}},
+    {{"character": "CAPTAIN", "line": "(calm and reassuring) Don\\'t worry, I\\'ll protect you both."}}
 ]
 
 Return the complete JSON array without any additional text or formatting.
 """
 
-        # Call Gemini API
+        # Call Gemini API with optimized settings for emotional script generation
         response = model.generate_content(
             prompt,
             generation_config=genai.types.GenerationConfig(
-                temperature=0.7,
-                max_output_tokens=4000,  # Increased to prevent truncation
+                temperature=0.8,  # Higher creativity for emotional variety
+                max_output_tokens=6000,  # Increased for detailed emotional scripts
+                top_p=0.9,  # Better diversity in emotional expressions
+                top_k=40,  # Balanced creativity and coherence
             )
         )
 
@@ -738,8 +896,16 @@ def build_audio_drama(story_text: str = None, drama_script: List[Dict[str, str]]
                 print(f"Warning: No voice found for character '{character}'. Using default.")
                 voice_model = "aura-asteria-en" # Default to narrator
 
-            # Clean the text (remove "(Sad voice)")
-            text_to_speak = clean_text(line)
+            # Clean the text and extract emotional cues for SSML processing
+            cleaned_text, ssml_params = clean_text(line, preserve_emotions=True)
+            
+            # Create SSML formatted text with emotional parameters
+            text_to_speak = create_ssml_text(cleaned_text, ssml_params)
+            
+            # Log the emotional processing for debugging
+            if ssml_params:
+                print(f"   Emotional SSML: {ssml_params}")
+                print(f"   SSML Text: {text_to_speak}")
 
             # Skip empty lines (e.g., if a line was *only* an action)
             if not text_to_speak:
@@ -752,14 +918,24 @@ def build_audio_drama(story_text: str = None, drama_script: List[Dict[str, str]]
             segment_files.append(filename)
 
             try:
-                # Call the Deepgram API
-                # The 'generate' method returns an iterator of bytes
-                audio_iterator = deepgram.speak.v1.audio.generate(
-                    text=text_to_speak,
-                    model=voice_model,
-                    encoding="linear16",
-                    container="wav"
-                )
+                # Call the Deepgram API with SSML support
+                # Check if text contains SSML tags
+                if '<speak>' in text_to_speak:
+                    # Use SSML for emotional processing
+                    audio_iterator = deepgram.speak.v1.audio.generate(
+                        ssml=text_to_speak,
+                        model=voice_model,
+                        encoding="linear16",
+                        container="wav"
+                    )
+                else:
+                    # Use regular text for non-emotional lines
+                    audio_iterator = deepgram.speak.v1.audio.generate(
+                        text=text_to_speak,
+                        model=voice_model,
+                        encoding="linear16",
+                        container="wav"
+                    )
 
                 # Write the audio data to file
                 with open(filename, 'wb') as audio_file:
@@ -898,6 +1074,56 @@ def demo_script_to_audio():
 
     return success
 
+def demo_emotional_script_generation():
+    """
+    Demonstration function showing enhanced emotional script generation.
+    """
+    # Example story text with emotional content
+    emotional_story = """
+    Sarah was walking through the dark forest when she heard a strange noise behind her.
+    She turned around quickly, but there was nothing there. The wind rustled the leaves
+    above her head. "Hello?" she called out nervously. A voice replied from somewhere
+    in the trees: "Don't be afraid, Sarah. I've been waiting for you." Sarah's heart
+    raced as she realized she wasn't alone in the forest. She started to run, but
+    the voice called out again: "Please, don't run away. I need your help." Sarah
+    stopped and turned around, her curiosity overcoming her fear.
+    """
+
+    print("🎭 StoryTeller Demo: Enhanced Emotional Script Generation")
+    print("=" * 70)
+    print(f"📖 Original Story:\n{emotional_story.strip()}\n")
+
+    # Convert story to emotional drama script
+    print("🎬 Converting story to emotional drama script...")
+    emotional_script = convert_story_to_drama_script(emotional_story)
+
+    if emotional_script:
+        print(f"\n✅ Successfully generated emotional script with {len(emotional_script)} lines")
+        print("\n📝 Generated Script Preview:")
+        print("-" * 50)
+
+        for i, entry in enumerate(emotional_script[:8]):  # Show first 8 lines
+            character = entry["character"]
+            line = entry["line"]
+            print(f"{i+1:2d}. {character}: {line}")
+
+        if len(emotional_script) > 8:
+            print(f"... and {len(emotional_script) - 8} more lines")
+
+        print("\n🎵 Generating audio with emotional voices...")
+        success = build_audio_drama(drama_script=emotional_script)
+
+        if success:
+            print("\n🎉 Emotional audio drama generated successfully!")
+            print(f"📁 Check '{FINAL_FILE}' for the final audio drama")
+            print(f"📁 Check '{OUTPUT_DIR}' for individual audio segments")
+        else:
+            print("\n❌ Failed to generate emotional audio drama")
+    else:
+        print("\n❌ Failed to generate emotional script")
+
+    return emotional_script
+
 # --- RUN THE ORCHESTRATOR ---
 if __name__ == "__main__":
     print("🎭 StoryTeller - AI Audio Drama Generator")
@@ -907,10 +1133,11 @@ if __name__ == "__main__":
     print("2. Convert existing script to audio drama")
     print("3. Use default DRAMA_SCRIPT")
     print("4. List available Deepgram Aura voices")
+    print("5. Demo enhanced emotional script generation")
     print()
 
     try:
-        choice = input("Enter your choice (1-4): ").strip()
+        choice = input("Enter your choice (1-5): ").strip()
 
         if choice == "1":
             # Demo: Story to Audio Drama
@@ -930,6 +1157,9 @@ if __name__ == "__main__":
         elif choice == "4":
             # List available voices
             list_available_voices()
+        elif choice == "5":
+            # Demo enhanced emotional script generation
+            demo_emotional_script_generation()
         else:
             print("❌ Invalid choice. Using default DRAMA_SCRIPT...")
             build_audio_drama()
