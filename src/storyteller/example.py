@@ -6,6 +6,7 @@ from typing import List, Dict, Any
 from deepgram import DeepgramClient
 import google.generativeai as genai
 from dotenv import load_dotenv
+from .image_generator import StoryImageGenerator
 
 # Load environment variables from .env file
 load_dotenv()
@@ -274,6 +275,34 @@ Return the complete JSON array without any additional text or formatting.
         return []
 
 # --- MAIN ORCHESTRATION LOGIC ---
+
+def generate_story_images(story_text: str, max_images: int = 5) -> List[Dict[str, str]]:
+    """
+    Generate images for a story using AI.
+    
+    Args:
+        story_text: The story text to generate images for
+        max_images: Maximum number of images to generate
+        
+    Returns:
+        List of dictionaries containing scene data and image paths
+    """
+    try:
+        print(f"🎨 Starting image generation for story...")
+        generator = StoryImageGenerator()
+        images = generator.generate_story_images(story_text, max_images)
+        
+        if images:
+            print(f"✅ Successfully generated {len(images)} story images")
+            return images
+        else:
+            print("❌ No images were generated")
+            return []
+            
+    except Exception as e:
+        print(f"❌ Error generating story images: {e}")
+        return []
+
 
 def build_audio_drama(story_text: str = None, drama_script: List[Dict[str, str]] = None):
     """
