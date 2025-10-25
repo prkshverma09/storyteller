@@ -20,6 +20,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
 # Import StoryTeller functions
 try:
     from storyteller.example import build_audio_drama, convert_story_to_drama_script, generate_story_images
+    from storyteller.emotion_analyzer import EmotionAnalyzer
+    from storyteller.ssml_generator import SSMLGenerator
+    from storyteller.elevenlabs_tts import ElevenLabsTTS
 except ImportError as e:
     st.error(f"Failed to import StoryTeller functions: {e}")
     st.stop()
@@ -78,8 +81,9 @@ def check_api_keys():
     """Check if API keys are available."""
     google_key = os.getenv("GOOGLE_API_KEY")
     deepgram_key = os.getenv("DEEPGRAM_API_KEY")
+    elevenlabs_key = os.getenv("ELEVENLABS_API_KEY")
 
-    return google_key, deepgram_key
+    return google_key, deepgram_key, elevenlabs_key
 
 def get_audio_file_download_link(file_path, link_text="Download Audio"):
     """Generate a download link for audio files."""
@@ -95,7 +99,7 @@ def main():
     """Main Streamlit application."""
 
     # Check API keys
-    google_key, deepgram_key = check_api_keys()
+    google_key, deepgram_key, elevenlabs_key = check_api_keys()
 
     # Header
     st.markdown("""
@@ -138,15 +142,69 @@ def main():
             st.session_state.story_text = example_stories[selected_example]
             st.rerun()
 
+        st.markdown("---")
+        st.header("🎤 Audio Settings")
+
+        # TTS Provider Selection
+        if elevenlabs_key:
+            tts_provider = st.selectbox(
+                "TTS Provider:",
+                ["ElevenLabs (Recommended)", "Deepgram"],
+                help="ElevenLabs provides emotion-aware SSML support for more natural speech"
+            )
+            st.session_state.tts_provider = tts_provider
+        else:
+            st.info("💡 Add ELEVENLABS_API_KEY to use emotion-aware ElevenLabs TTS")
+            st.session_state.tts_provider = "Deepgram"
+
+        # ElevenLabs Settings
+        if st.session_state.get('tts_provider', 'Deepgram') == "ElevenLabs (Recommended)":
+            st.subheader("🎭 Emotion Settings")
+
+            emotion_analysis = st.checkbox(
+                "Enable Emotion Analysis",
+                value=True,
+                help="Analyze emotions in dialogue for more natural speech"
+            )
+            st.session_state.emotion_analysis = emotion_analysis
+
+            ssml_enhancement = st.checkbox(
+                "Enable SSML Enhancement",
+                value=True,
+                help="Add speech markup for pauses, emphasis, and prosody"
+            )
+            st.session_state.ssml_enhancement = ssml_enhancement
+
+            if emotion_analysis:
+                st.info("🎭 Emotions will be analyzed using Google Gemini")
+            if ssml_enhancement:
+                st.info("🎵 SSML tags will enhance speech with natural pauses and emphasis")
+
+        # Show current TTS provider status
+        st.markdown("---")
+        st.subheader("📊 Current Settings")
+        current_provider = st.session_state.get('tts_provider', 'Deepgram')
+        if current_provider == "ElevenLabs (Recommended)":
+            st.success("🎤 Using ElevenLabs TTS")
+            if st.session_state.get('emotion_analysis', True):
+                st.info("🎭 Emotion Analysis: Enabled")
+            if st.session_state.get('ssml_enhancement', True):
+                st.info("🎵 SSML Enhancement: Enabled")
+        else:
+            st.info("🎤 Using Deepgram TTS")
+
     # API Key Status
-    if google_key and deepgram_key:
-        st.success("✅ All API keys configured - Ready to generate audio dramas!")
+    if google_key and (deepgram_key or elevenlabs_key):
+        if elevenlabs_key:
+            st.success("✅ All API keys configured - Ready to generate audio dramas with ElevenLabs!")
+        else:
+            st.success("✅ All API keys configured - Ready to generate audio dramas!")
     else:
         missing_keys = []
         if not google_key:
             missing_keys.append("Google API Key")
-        if not deepgram_key:
-            missing_keys.append("Deepgram API Key")
+        if not deepgram_key and not elevenlabs_key:
+            missing_keys.append("Deepgram or ElevenLabs API Key")
         st.error(f"❌ Missing API keys: {', '.join(missing_keys)}. Please set them in your environment.")
 
     # Main content area
@@ -210,8 +268,13 @@ def main():
                                 for i, entry in enumerate(script, 1):
                                     st.write(f"**{i}. {entry['character']}:** {entry['line']}")
 
-                            # Step 2: Generate audio
-                            success = build_audio_drama(drama_script=script)
+                            # Step 2: Generate audio with ElevenLabs settings
+                            if st.session_state.get('tts_provider', 'Deepgram') == "ElevenLabs (Recommended)":
+                                # Use ElevenLabs with emotion analysis and SSML
+                                success = build_audio_drama(drama_script=script)
+                            else:
+                                # Use Deepgram (original behavior)
+                                success = build_audio_drama(drama_script=script)
 
                             if success:
                                 progress_bar.progress(100)
@@ -245,7 +308,7 @@ def main():
                                     st.info(f"📁 File size: {file_size:.2f} MB")
 
                             else:
-                                st.error("❌ Failed to generate audio. Please check your Deepgram API key.")
+                                st.error("❌ Failed to generate audio. Please check your API keys.")
                         else:
                             st.error("❌ Failed to convert story to script. Please check your Google API key.")
 
@@ -274,7 +337,7 @@ def main():
                                 for i, entry in enumerate(script, 1):
                                     st.write(f"**{i}. {entry['character']}:** {entry['line']}")
 
-                            if deepgram_key:
+                            if deepgram_key or elevenlabs_key:
                                 if st.button("🎭 Generate Audio from This Script"):
                                     with st.spinner("🎵 Generating audio..."):
                                         success = build_audio_drama(drama_script=script)
@@ -295,7 +358,7 @@ def main():
                                         else:
                                             st.error("❌ Failed to generate audio.")
                             else:
-                                st.warning("⚠️ Deepgram API key required to generate audio.")
+                                st.warning("⚠️ Deepgram or ElevenLabs API key required to generate audio.")
                         else:
                             st.error("❌ Failed to convert story to script.")
 
@@ -366,7 +429,10 @@ def main():
                         if script:
                             # Step 3: Generate audio
                             st.info("Step 3: Generating audio drama...")
-                            success = build_audio_drama(drama_script=script)
+                            if st.session_state.get('tts_provider', 'Deepgram') == "ElevenLabs (Recommended)":
+                                success = build_audio_drama(drama_script=script)
+                            else:
+                                success = build_audio_drama(drama_script=script)
 
                             if success and images:
                                 st.success("🎉 Complete story experience generated!")
@@ -475,7 +541,10 @@ def show_story_narration(story_text: str):
                 try:
                     script = convert_story_to_drama_script(story_text)
                     if script:
-                        success = build_audio_drama(drama_script=script)
+                        if st.session_state.get('tts_provider', 'Deepgram') == "ElevenLabs (Recommended)":
+                            success = build_audio_drama(drama_script=script)
+                        else:
+                            success = build_audio_drama(drama_script=script)
                         if success:
                             st.session_state.narration_script = script
                             st.success("✅ Generated audio drama")

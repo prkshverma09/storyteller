@@ -7,6 +7,9 @@ from deepgram import DeepgramClient
 import google.generativeai as genai
 from dotenv import load_dotenv
 from .image_generator import StoryImageGenerator
+from .emotion_analyzer import EmotionAnalyzer
+from .ssml_generator import SSMLGenerator
+from .elevenlabs_tts import ElevenLabsTTS
 
 # Load environment variables from .env file
 load_dotenv()
@@ -15,12 +18,18 @@ load_dotenv()
 
 # 1. Set your API Keys from environment variables
 DEEPGRAM_API_KEY = os.getenv("DEEPGRAM_API_KEY")
-if not DEEPGRAM_API_KEY:
-    raise ValueError("DEEPGRAM_API_KEY environment variable is required. Please set it in your .env file.")
-
+ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY")
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
+
+# Check which TTS provider is available
+USE_ELEVENLABS = bool(ELEVENLABS_API_KEY)
+USE_DEEPGRAM = bool(DEEPGRAM_API_KEY) and not USE_ELEVENLABS
+
 if not GOOGLE_API_KEY:
     raise ValueError("GOOGLE_API_KEY environment variable is required. Please set it in your .env file.")
+
+if not USE_ELEVENLABS and not USE_DEEPGRAM:
+    raise ValueError("Either ELEVENLABS_API_KEY or DEEPGRAM_API_KEY environment variable is required. Please set one in your .env file.")
 
 # 2. Comprehensive Voice Database with Deepgram Aura Models
 # Based on gender, age, and characteristics
@@ -114,9 +123,88 @@ VOICE_DATABASE = {
     }
 }
 
+# ElevenLabs Voice Database
+ELEVENLABS_VOICE_DATABASE = {
+    # Feminine voices
+    "21m00Tcm4TlvDq8ikWAM": {
+        "name": "Rachel",
+        "gender": "feminine",
+        "age_group": "adult",
+        "accent": "american",
+        "characteristics": ["calm", "professional", "clear"],
+        "use_cases": ["narration", "professional", "storytelling"]
+    },
+    "EXAVITQu4vr4xnSDxMaL": {
+        "name": "Bella",
+        "gender": "feminine",
+        "age_group": "young_adult",
+        "accent": "american",
+        "characteristics": ["friendly", "natural", "engaging"],
+        "use_cases": ["young characters", "friendly", "interactive"]
+    },
+    "MF3mGyEYCl7XYWbV9V6O": {
+        "name": "Elli",
+        "gender": "feminine",
+        "age_group": "young",
+        "accent": "american",
+        "characteristics": ["energetic", "youthful", "bright"],
+        "use_cases": ["young characters", "children", "energetic"]
+    },
+    "AZnzlk1XvdvUeBnXmlld": {
+        "name": "Domi",
+        "gender": "feminine",
+        "age_group": "adult",
+        "accent": "american",
+        "characteristics": ["confident", "strong", "clear"],
+        "use_cases": ["authority", "professional", "mature characters"]
+    },
+
+    # Masculine voices
+    "pNInz6obpgDQGcFmaJgB": {
+        "name": "Adam",
+        "gender": "masculine",
+        "age_group": "adult",
+        "accent": "american",
+        "characteristics": ["deep", "confident", "professional"],
+        "use_cases": ["narration", "authority", "mature male"]
+    },
+    "TxGEqnHWrfWFTfGW9XjX": {
+        "name": "Josh",
+        "gender": "masculine",
+        "age_group": "young_adult",
+        "accent": "american",
+        "characteristics": ["friendly", "natural", "warm"],
+        "use_cases": ["young adult male", "friendly", "casual"]
+    },
+    "VR6AewLTigWG4xSOukaG": {
+        "name": "Arnold",
+        "gender": "masculine",
+        "age_group": "mature",
+        "accent": "american",
+        "characteristics": ["deep", "authoritative", "strong"],
+        "use_cases": ["authority", "mature male", "serious"]
+    },
+    "ErXwobaYiN019PkySvjV": {
+        "name": "Antoni",
+        "gender": "masculine",
+        "age_group": "adult",
+        "accent": "american",
+        "characteristics": ["calm", "smooth", "professional"],
+        "use_cases": ["narration", "professional", "storytelling"]
+    },
+    "yoZ06aMxZJJ28mfd3POQ": {
+        "name": "Sam",
+        "gender": "masculine",
+        "age_group": "young_adult",
+        "accent": "american",
+        "characteristics": ["energetic", "dynamic", "engaging"],
+        "use_cases": ["young adult male", "energetic", "dynamic"]
+    }
+}
+
 # Default voice map (will be dynamically generated)
 VOICE_MAP = {
-    "NARRATOR": "aura-athena-en",  # Wise, calm narrator
+    "NARRATOR": "aura-athena-en" if USE_DEEPGRAM else "21m00Tcm4TlvDq8ikWAM",  # Wise, calm narrator
 }
 
 # 3. Your Drama Script (abbreviated for this example)
@@ -295,14 +383,17 @@ def find_best_voice_match(gender: str, age: str, traits: List[str], used_voices:
     """
     Find the best voice match for a character based on gender, age, and traits.
     """
+    # Select the appropriate voice database
+    voice_db = ELEVENLABS_VOICE_DATABASE if USE_ELEVENLABS else VOICE_DATABASE
+
     # Filter voices by gender
     if gender == "masculine":
-        candidate_voices = {k: v for k, v in VOICE_DATABASE.items() if v["gender"] == "masculine"}
+        candidate_voices = {k: v for k, v in voice_db.items() if v["gender"] == "masculine"}
     elif gender == "feminine":
-        candidate_voices = {k: v for k, v in VOICE_DATABASE.items() if v["gender"] == "feminine"}
+        candidate_voices = {k: v for k, v in voice_db.items() if v["gender"] == "feminine"}
     else:
         # If gender is unknown, use all voices
-        candidate_voices = VOICE_DATABASE
+        candidate_voices = voice_db
 
     # Remove already used voices
     available_voices = {k: v for k, v in candidate_voices.items() if k not in used_voices}
@@ -391,16 +482,18 @@ def get_available_voices_by_gender(gender: str = None) -> Dict[str, Dict[str, An
     Returns:
         Dictionary of voice models matching the criteria
     """
+    voice_db = ELEVENLABS_VOICE_DATABASE if USE_ELEVENLABS else VOICE_DATABASE
     if gender:
-        return {k: v for k, v in VOICE_DATABASE.items() if v["gender"] == gender}
-    return VOICE_DATABASE
+        return {k: v for k, v in voice_db.items() if v["gender"] == gender}
+    return voice_db
 
 def list_available_voices():
     """
-    List all available Deepgram Aura voices with their characteristics.
+    List all available TTS voices with their characteristics.
     """
     print("\n" + "="*80)
-    print("🎤 AVAILABLE DEEPGRAM AURA VOICES")
+    provider = "ELEVENLABS" if USE_ELEVENLABS else "DEEPGRAM AURA"
+    print(f"🎤 AVAILABLE {provider} VOICES")
     print("="*80)
 
     # Group by gender
@@ -471,16 +564,93 @@ def extract_partial_script(response_text):
 
 def combine_audio_files(input_files, output_file):
     """
-    Combine multiple WAV files into a single WAV file.
+    Combine multiple audio files (MP3 or WAV) into a single WAV file.
 
     Args:
-        input_files (list): List of input WAV file paths
+        input_files (list): List of input audio file paths
         output_file (str): Output WAV file path
     """
     if not input_files:
         print("No audio files to combine.")
         return False
 
+    try:
+        # Check if we have MP3 files (from ElevenLabs)
+        mp3_files = [f for f in input_files if f.endswith('.mp3')]
+        wav_files = [f for f in input_files if f.endswith('.wav')]
+
+        if mp3_files:
+            print("🎵 Detected MP3 files from ElevenLabs, using ffmpeg for combination...")
+            return combine_audio_with_ffmpeg(input_files, output_file)
+        else:
+            print("🎵 Using WAV combination method...")
+            return combine_wav_files(input_files, output_file)
+
+    except Exception as e:
+        print(f"❌ Error combining audio files: {e}")
+        return False
+
+def combine_audio_with_ffmpeg(input_files, output_file):
+    """
+    Combine audio files using ffmpeg (handles MP3, WAV, etc.).
+
+    Args:
+        input_files (list): List of input audio file paths
+        output_file (str): Output file path
+
+    Returns:
+        bool: True if successful, False otherwise
+    """
+    try:
+        import subprocess
+
+        # Create a temporary file list for ffmpeg
+        file_list_path = "temp_file_list.txt"
+        with open(file_list_path, 'w') as f:
+            for file_path in input_files:
+                if os.path.exists(file_path):
+                    f.write(f"file '{file_path}'\n")
+                    print(f"✅ Added {file_path} to combination list")
+                else:
+                    print(f"⚠️  File not found: {file_path}")
+
+        # Use ffmpeg to combine files
+        cmd = [
+            'ffmpeg', '-f', 'concat', '-safe', '0',
+            '-i', file_list_path,
+            '-c', 'copy',
+            output_file, '-y'  # -y to overwrite output file
+        ]
+
+        print(f"🎵 Running ffmpeg command: {' '.join(cmd)}")
+        result = subprocess.run(cmd, capture_output=True, text=True)
+
+        # Clean up temporary file
+        if os.path.exists(file_list_path):
+            os.remove(file_list_path)
+
+        if result.returncode == 0:
+            print(f"🎉 Successfully combined {len(input_files)} audio files into {output_file}")
+            return True
+        else:
+            print(f"❌ ffmpeg error: {result.stderr}")
+            return False
+
+    except Exception as e:
+        print(f"❌ Error with ffmpeg combination: {e}")
+        return False
+
+def combine_wav_files(input_files, output_file):
+    """
+    Combine WAV files using Python wave module.
+
+    Args:
+        input_files (list): List of input WAV file paths
+        output_file (str): Output WAV file path
+
+    Returns:
+        bool: True if successful, False otherwise
+    """
     try:
         # Read the first file to get the parameters
         with wave.open(input_files[0], 'rb') as first_file:
@@ -505,7 +675,7 @@ def combine_audio_files(input_files, output_file):
         return True
 
     except Exception as e:
-        print(f"❌ Error combining audio files: {e}")
+        print(f"❌ Error combining WAV files: {e}")
         return False
 
 def convert_story_to_drama_script(story_text: str) -> List[Dict[str, str]]:
@@ -717,8 +887,27 @@ def build_audio_drama(story_text: str = None, drama_script: List[Dict[str, str]]
         # Display comprehensive voice mapping summary
         display_voice_mapping_summary(characters, VOICE_MAP)
 
-        # Initialize the Deepgram Client with API key
-        deepgram = DeepgramClient(api_key=DEEPGRAM_API_KEY)
+        # --- STEP 2: Analyze Emotions for Each Line ---
+        print("\n🎭 Analyzing emotions for each dialogue line...")
+        emotion_analyzer = EmotionAnalyzer()
+        emotion_results = emotion_analyzer.analyze_script_emotions(script_to_use)
+
+        # Display emotion summary
+        emotion_summary = emotion_analyzer.get_emotion_summary(emotion_results)
+        print(f"\n📊 Emotion Analysis Summary:")
+        print(f"   Total lines: {emotion_summary['total_lines']}")
+        print(f"   Most common emotion: {emotion_summary['most_common_emotion']}")
+        print(f"   Emotion distribution: {emotion_summary['emotion_distribution']}")
+
+        # --- STEP 3: Initialize TTS Engine ---
+        if USE_ELEVENLABS:
+            print("\n🎤 Initializing ElevenLabs TTS...")
+            tts_engine = ElevenLabsTTS()
+            ssml_generator = SSMLGenerator()
+        else:
+            print("\n🎤 Initializing Deepgram TTS...")
+            deepgram = DeepgramClient(api_key=DEEPGRAM_API_KEY)
+            ssml_generator = None
 
         # Create a directory to store individual audio segments
         if not os.path.exists(OUTPUT_DIR):
@@ -727,7 +916,7 @@ def build_audio_drama(story_text: str = None, drama_script: List[Dict[str, str]]
         print(f"\n🎵 Starting audio generation for {len(script_to_use)} lines...")
         segment_files = [] # To store the paths of generated files
 
-        # --- STEP 1: Generate Audio (Line by Line) ---
+        # --- STEP 4: Generate Audio (Line by Line) with Emotion-Aware Settings ---
         for i, entry in enumerate(script_to_use):
             character = entry["character"]
             line = entry["line"]
@@ -736,7 +925,17 @@ def build_audio_drama(story_text: str = None, drama_script: List[Dict[str, str]]
             voice_model = VOICE_MAP.get(character)
             if not voice_model:
                 print(f"Warning: No voice found for character '{character}'. Using default.")
-                voice_model = "aura-asteria-en" # Default to narrator
+                if USE_ELEVENLABS:
+                    voice_model = "21m00Tcm4TlvDq8ikWAM"  # Rachel
+                else:
+                    voice_model = "aura-asteria-en"
+
+            # Get emotion data for this line
+            emotion_data = emotion_results[i] if i < len(emotion_results) else {
+                "primary_emotion": "neutral",
+                "intensity": "medium",
+                "ssml_recommendations": {}
+            }
 
             # Clean the text (remove "(Sad voice)")
             text_to_speak = clean_text(line)
@@ -745,26 +944,45 @@ def build_audio_drama(story_text: str = None, drama_script: List[Dict[str, str]]
             if not text_to_speak:
                 continue
 
-            print(f"Generating line {i}: {character} ({voice_model})...")
+            emotion = emotion_data.get("primary_emotion", "neutral")
+            intensity = emotion_data.get("intensity", "medium")
+            print(f"Generating line {i}: {character} ({voice_model}) - {emotion} ({intensity})...")
 
-            # Define the output filename for this segment
-            filename = os.path.join(OUTPUT_DIR, f"line_{i:04d}.wav")
+            # Define the output filename for this segment (MP3 for ElevenLabs, WAV for Deepgram)
+            if USE_ELEVENLABS:
+                filename = os.path.join(OUTPUT_DIR, f"line_{i:04d}.mp3")
+            else:
+                filename = os.path.join(OUTPUT_DIR, f"line_{i:04d}.wav")
             segment_files.append(filename)
 
             try:
-                # Call the Deepgram API
-                # The 'generate' method returns an iterator of bytes
-                audio_iterator = deepgram.speak.v1.audio.generate(
-                    text=text_to_speak,
-                    model=voice_model,
-                    encoding="linear16",
-                    container="wav"
-                )
+                if USE_ELEVENLABS:
+                    # Generate SSML-enhanced text
+                    ssml_text = ssml_generator.generate_ssml_tags(text_to_speak, emotion_data)
 
-                # Write the audio data to file
-                with open(filename, 'wb') as audio_file:
-                    for chunk in audio_iterator:
-                        audio_file.write(chunk)
+                    # Generate audio with ElevenLabs
+                    success = tts_engine.generate_audio(
+                        text=ssml_text,
+                        voice_id=voice_model,
+                        emotion_data=emotion_data,
+                        output_path=filename
+                    )
+
+                    if not success:
+                        raise Exception("ElevenLabs audio generation failed")
+                else:
+                    # Use Deepgram (no SSML support)
+                    audio_iterator = deepgram.speak.v1.audio.generate(
+                        text=text_to_speak,
+                        model=voice_model,
+                        encoding="linear16",
+                        container="wav"
+                    )
+
+                    # Write the audio data to file
+                    with open(filename, 'wb') as audio_file:
+                        for chunk in audio_iterator:
+                            audio_file.write(chunk)
 
                 print(f"✅ Successfully generated: {filename}")
 
