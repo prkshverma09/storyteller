@@ -15,10 +15,10 @@ from storyteller.example import convert_story_to_drama_script, build_audio_drama
 
 def test_complete_storyteller():
     """Test the complete StoryTeller functionality with image generation."""
-    
+
     print("🎭 StoryTeller Complete Test - Audio + Images")
     print("=" * 60)
-    
+
     # Test story
     test_story = """
     Detective Sarah Chen was investigating a mysterious case in the old library.
@@ -29,16 +29,16 @@ def test_complete_storyteller():
     librarian with twinkling eyes. "Welcome to the secret library," she said,
     gesturing to a hidden door behind the shelves.
     """
-    
+
     print("📖 Test Story:")
     print(test_story.strip())
     print("\n" + "=" * 60)
-    
+
     try:
         # Step 1: Generate Images
         print("\n🎨 Step 1: Generating Story Images...")
         images = generate_story_images(test_story, max_images=4)
-        
+
         if images:
             print(f"✅ Generated {len(images)} images:")
             for i, image_data in enumerate(images, 1):
@@ -48,11 +48,11 @@ def test_complete_storyteller():
         else:
             print("❌ No images generated")
             return False
-        
+
         # Step 2: Convert to Drama Script
         print("\n📝 Step 2: Converting Story to Drama Script...")
         script = convert_story_to_drama_script(test_story)
-        
+
         if script:
             print(f"✅ Generated {len(script)} script lines:")
             for i, entry in enumerate(script[:5], 1):  # Show first 5 lines
@@ -62,14 +62,14 @@ def test_complete_storyteller():
         else:
             print("❌ No script generated")
             return False
-        
+
         # Step 3: Generate Audio Drama
         print("\n🎵 Step 3: Generating Audio Drama...")
         success = build_audio_drama(drama_script=script)
-        
+
         if success:
             print("✅ Audio drama generated successfully!")
-            
+
             # Check if audio file exists
             audio_file = "final_drama.wav"
             if os.path.exists(audio_file):
@@ -80,7 +80,7 @@ def test_complete_storyteller():
         else:
             print("❌ Audio generation failed")
             return False
-        
+
         # Summary
         print("\n" + "=" * 60)
         print("🎉 COMPLETE SUCCESS!")
@@ -88,26 +88,26 @@ def test_complete_storyteller():
         print(f"✅ Generated {len(script)} script lines")
         print("✅ Generated complete audio drama")
         print("\n📁 Generated Files:")
-        
+
         # List generated files
         if os.path.exists("story_images"):
             image_files = list(Path("story_images").glob("*.png"))
             print(f"   Images: {len(image_files)} files in story_images/")
             for img_file in image_files:
                 print(f"     - {img_file.name}")
-        
+
         if os.path.exists("final_drama.wav"):
             print("   Audio: final_drama.wav")
-        
+
         if os.path.exists("audio_segments"):
             audio_files = list(Path("audio_segments").glob("*.wav"))
             print(f"   Audio segments: {len(audio_files)} files in audio_segments/")
-        
+
         print("\n🚀 Ready for web application!")
         print("Run: streamlit run storyteller_webapp.py")
-        
+
         return True
-        
+
     except Exception as e:
         print(f"❌ Test failed with error: {e}")
         return False

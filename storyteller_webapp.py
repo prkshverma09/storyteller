@@ -305,37 +305,37 @@ def main():
                 with st.spinner("🎨 Generating story images..."):
                     try:
                         images = generate_story_images(story_text, max_images=5)
-                        
+
                         if images:
                             st.success(f"✅ Generated {len(images)} story images!")
-                            
+
                             # Display images
                             st.subheader("🎨 Generated Story Images")
-                            
+
                             for i, image_data in enumerate(images, 1):
                                 with st.expander(f"Scene {i}: {image_data['scene_description']}", expanded=True):
                                     col_img, col_info = st.columns([2, 1])
-                                    
+
                                     with col_img:
                                         if os.path.exists(image_data['image_path']):
                                             st.image(image_data['image_path'], use_column_width=True)
-                                    
+
                                     with col_info:
                                         st.write(f"**Timing:** {image_data['timing']}")
                                         st.write(f"**Key Elements:**")
                                         for element in image_data.get('key_elements', []):
                                             st.write(f"• {element}")
-                                            
+
                                         # Download button for image
                                         download_link = get_audio_file_download_link(
-                                            image_data['image_path'], 
+                                            image_data['image_path'],
                                             f"📥 Download Scene {i}"
                                         )
                                         if download_link:
                                             st.markdown(download_link, unsafe_allow_html=True)
                         else:
                             st.error("❌ Failed to generate images.")
-                            
+
                     except Exception as e:
                         st.error(f"❌ Error generating images: {str(e)}")
 
@@ -351,31 +351,31 @@ def main():
                         # Step 1: Generate images
                         st.info("Step 1: Generating story images...")
                         images = generate_story_images(story_text, max_images=5)
-                        
+
                         # Step 2: Convert to script
                         st.info("Step 2: Converting story to drama script...")
                         script = convert_story_to_drama_script(story_text)
-                        
+
                         if script:
                             # Step 3: Generate audio
                             st.info("Step 3: Generating audio drama...")
                             success = build_audio_drama(drama_script=script)
-                            
+
                             if success and images:
                                 st.success("🎉 Complete story experience generated!")
-                                
+
                                 # Display images
                                 st.subheader("🎨 Story Images")
                                 for i, image_data in enumerate(images, 1):
                                     with st.expander(f"Scene {i}: {image_data['scene_description']}", expanded=False):
                                         if os.path.exists(image_data['image_path']):
                                             st.image(image_data['image_path'], use_column_width=True)
-                                
+
                                 # Display script
                                 with st.expander("📝 Generated Drama Script", expanded=False):
                                     for i, entry in enumerate(script, 1):
                                         st.write(f"**{i}. {entry['character']}:** {entry['line']}")
-                                
+
                                 # Audio player
                                 audio_file = "final_drama.wav"
                                 if os.path.exists(audio_file):
@@ -383,7 +383,7 @@ def main():
                                     with open(audio_file, "rb") as f:
                                         audio_bytes = f.read()
                                     st.audio(audio_bytes, format="audio/wav")
-                                    
+
                                     download_link = get_audio_file_download_link(audio_file, "📥 Download Audio Drama")
                                     if download_link:
                                         st.markdown(download_link, unsafe_allow_html=True)
@@ -391,7 +391,7 @@ def main():
                                 st.error("❌ Failed to generate complete experience.")
                         else:
                             st.error("❌ Failed to convert story to script.")
-                            
+
                     except Exception as e:
                         st.error(f"❌ Error generating complete experience: {str(e)}")
 

@@ -22,16 +22,101 @@ GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 if not GOOGLE_API_KEY:
     raise ValueError("GOOGLE_API_KEY environment variable is required. Please set it in your .env file.")
 
-# 2. Define Your Character-to-Voice Map
-# Using more commonly available voice models
+# 2. Comprehensive Voice Database with Deepgram Aura Models
+# Based on gender, age, and characteristics
+VOICE_DATABASE = {
+    # Feminine voices
+    "aura-asteria-en": {
+        "gender": "feminine",
+        "age_group": "adult",
+        "accent": "american",
+        "characteristics": ["clear", "confident", "knowledgeable", "energetic"],
+        "use_cases": ["advertising", "narration", "authority figures"]
+    },
+    "aura-luna-en": {
+        "gender": "feminine",
+        "age_group": "young_adult",
+        "accent": "american",
+        "characteristics": ["friendly", "natural", "engaging"],
+        "use_cases": ["interactive", "young characters", "friendly narration"]
+    },
+    "aura-stella-en": {
+        "gender": "feminine",
+        "age_group": "adult",
+        "accent": "american",
+        "characteristics": ["clear", "professional", "engaging"],
+        "use_cases": ["customer_service", "professional", "mature characters"]
+    },
+    "aura-athena-en": {
+        "gender": "feminine",
+        "age_group": "mature",
+        "accent": "british",
+        "characteristics": ["calm", "smooth", "professional"],
+        "use_cases": ["storytelling", "wise characters", "narrators"]
+    },
+    "aura-hera-en": {
+        "gender": "feminine",
+        "age_group": "adult",
+        "accent": "american",
+        "characteristics": ["smooth", "warm", "professional"],
+        "use_cases": ["informative", "motherly", "caring characters"]
+    },
+
+    # Masculine voices
+    "aura-orion-en": {
+        "gender": "masculine",
+        "age_group": "adult",
+        "accent": "american",
+        "characteristics": ["approachable", "comfortable", "calm", "polite"],
+        "use_cases": ["informative", "friendly", "young adult male"]
+    },
+    "aura-arcas-en": {
+        "gender": "masculine",
+        "age_group": "adult",
+        "accent": "american",
+        "characteristics": ["natural", "smooth", "clear", "comfortable"],
+        "use_cases": ["customer_service", "casual", "everyday characters"]
+    },
+    "aura-perseus-en": {
+        "gender": "masculine",
+        "age_group": "adult",
+        "accent": "american",
+        "characteristics": ["confident", "professional", "clear"],
+        "use_cases": ["customer_service", "authority", "professional"]
+    },
+    "aura-angus-en": {
+        "gender": "masculine",
+        "age_group": "adult",
+        "accent": "irish",
+        "characteristics": ["warm", "friendly", "natural"],
+        "use_cases": ["storytelling", "fatherly", "wise characters"]
+    },
+    "aura-orpheus-en": {
+        "gender": "masculine",
+        "age_group": "adult",
+        "accent": "american",
+        "characteristics": ["professional", "clear", "confident", "trustworthy"],
+        "use_cases": ["customer_service", "storytelling", "narrators"]
+    },
+    "aura-helios-en": {
+        "gender": "masculine",
+        "age_group": "adult",
+        "accent": "british",
+        "characteristics": ["professional", "clear", "confident"],
+        "use_cases": ["customer_service", "authority", "professional"]
+    },
+    "aura-zeus-en": {
+        "gender": "masculine",
+        "age_group": "mature",
+        "accent": "american",
+        "characteristics": ["deep", "trustworthy", "smooth"],
+        "use_cases": ["ivr", "authority", "mature male characters"]
+    }
+}
+
+# Default voice map (will be dynamically generated)
 VOICE_MAP = {
-    "NARRATOR": "aura-asteria-en",
-    "JAMES": "aura-luna-en",  # Using luna for James
-    "SALLY": "aura-luna-en",  # Using luna for Sally
-    "MARK": "aura-asteria-en",  # Using asteria for Mark
-    "MARK'S DAD": "aura-asteria-en",  # Using asteria for Mark's Dad
-    "SALLY'S MOM": "aura-luna-en",  # Using luna for Sally's Mom
-    "POLICE CAPTAIN": "aura-asteria-en"  # Using asteria for Police Captain
+    "NARRATOR": "aura-athena-en",  # Wise, calm narrator
 }
 
 # 3. Your Drama Script (abbreviated for this example)
@@ -57,6 +142,288 @@ def clean_text(text):
     (like (Sad voice), (Yelling), etc.) so the TTS doesn't try to read them.
     """
     return re.sub(r'\([^)]*\)', '', text).strip()
+
+def identify_characters(drama_script: List[Dict[str, str]]) -> Dict[str, Dict[str, Any]]:
+    """
+    Identify unique characters from the drama script and analyze their characteristics.
+
+    Args:
+        drama_script: List of dictionaries with 'character' and 'line' keys
+
+    Returns:
+        Dictionary mapping character names to their characteristics
+    """
+    characters = {}
+
+    for entry in drama_script:
+        character_name = entry["character"].upper().strip()
+        line = entry["line"]
+
+        if character_name not in characters:
+            characters[character_name] = {
+                "name": character_name,
+                "lines": [],
+                "line_count": 0,
+                "estimated_gender": None,
+                "estimated_age": None,
+                "characteristics": []
+            }
+
+        characters[character_name]["lines"].append(line)
+        characters[character_name]["line_count"] += 1
+
+    # Analyze each character to estimate gender and age
+    for char_name, char_data in characters.items():
+        char_data["estimated_gender"] = estimate_character_gender(char_name, char_data["lines"])
+        char_data["estimated_age"] = estimate_character_age(char_name, char_data["lines"])
+        char_data["characteristics"] = analyze_character_traits(char_data["lines"])
+
+    return characters
+
+def estimate_character_gender(character_name: str, lines: List[str]) -> str:
+    """
+    Estimate character gender based on name patterns and dialogue context.
+    """
+    name_lower = character_name.lower()
+
+    # Common male names
+    male_names = ["james", "mark", "bob", "john", "mike", "david", "steve", "tom", "paul", "chris", "dan", "matt", "joe", "sam", "alex", "nick", "ben", "jake", "ryan", "adam"]
+    # Common female names
+    female_names = ["sally", "alice", "mary", "jane", "sarah", "lisa", "anna", "emma", "olivia", "sophia", "ava", "isabella", "mia", "charlotte", "amelia", "harper", "evelyn", "abigail", "emily", "elizabeth"]
+
+    # Check if name contains common patterns
+    if any(name in name_lower for name in male_names):
+        return "masculine"
+    elif any(name in name_lower for name in female_names):
+        return "feminine"
+
+    # Check for titles/roles that suggest gender
+    if any(title in name_lower for title in ["dad", "father", "uncle", "brother", "son", "boy", "man", "mr", "sir", "captain", "officer"]):
+        return "masculine"
+    elif any(title in name_lower for title in ["mom", "mother", "aunt", "sister", "daughter", "girl", "woman", "mrs", "miss", "lady"]):
+        return "feminine"
+
+    # Default to unknown if we can't determine
+    return "unknown"
+
+def estimate_character_age(character_name: str, lines: List[str]) -> str:
+    """
+    Estimate character age based on name patterns and dialogue context.
+    """
+    name_lower = character_name.lower()
+
+    # Check for age indicators in names/titles
+    if any(indicator in name_lower for indicator in ["dad", "father", "mom", "mother", "captain", "officer", "mr", "mrs"]):
+        return "mature"
+    elif any(indicator in name_lower for indicator in ["boy", "girl", "kid", "child", "little"]):
+        return "young"
+    elif any(indicator in name_lower for indicator in ["teen", "teenager", "young"]):
+        return "young_adult"
+
+    # Analyze dialogue patterns for age clues
+    all_text = " ".join(lines).lower()
+
+    # Young character indicators
+    if any(pattern in all_text for pattern in ["i'm scared", "i want", "can i", "please", "mommy", "daddy", "help me"]):
+        return "young"
+
+    # Mature character indicators
+    if any(pattern in all_text for pattern in ["responsibility", "authority", "investigation", "papers", "sign", "contact"]):
+        return "mature"
+
+    # Default to adult
+    return "adult"
+
+def analyze_character_traits(lines: List[str]) -> List[str]:
+    """
+    Analyze character traits based on dialogue patterns.
+    """
+    traits = []
+    all_text = " ".join(lines).lower()
+
+    # Emotional traits
+    if any(word in all_text for word in ["scared", "afraid", "worried", "nervous"]):
+        traits.append("anxious")
+    if any(word in all_text for word in ["excited", "happy", "joy", "amazing"]):
+        traits.append("enthusiastic")
+    if any(word in all_text for word in ["angry", "mad", "furious", "yelled"]):
+        traits.append("aggressive")
+    if any(word in all_text for word in ["calm", "don't worry", "it's okay"]):
+        traits.append("calm")
+
+    # Authority traits
+    if any(word in all_text for word in ["authority", "police", "captain", "investigation"]):
+        traits.append("authoritative")
+    if any(word in all_text for word in ["help", "rescue", "save"]):
+        traits.append("helpful")
+
+    return traits
+
+def create_intelligent_voice_map(characters: Dict[str, Dict[str, Any]]) -> Dict[str, str]:
+    """
+    Create an intelligent voice mapping based on character analysis.
+
+    Args:
+        characters: Dictionary of character data from identify_characters()
+
+    Returns:
+        Dictionary mapping character names to Deepgram voice models
+    """
+    voice_map = {}
+    used_voices = set()
+
+    # Sort characters by line count (more important characters get better voice matches)
+    sorted_characters = sorted(characters.items(), key=lambda x: x[1]["line_count"], reverse=True)
+
+    for char_name, char_data in sorted_characters:
+        gender = char_data["estimated_gender"]
+        age = char_data["estimated_age"]
+        traits = char_data["characteristics"]
+
+        # Find the best matching voice
+        best_voice = find_best_voice_match(gender, age, traits, used_voices, char_name)
+        voice_map[char_name] = best_voice
+        used_voices.add(best_voice)
+
+        print(f"🎭 {char_name}: {gender}/{age} -> {best_voice}")
+        if traits:
+            print(f"   Traits: {', '.join(traits)}")
+
+    return voice_map
+
+def find_best_voice_match(gender: str, age: str, traits: List[str], used_voices: set, char_name: str = None) -> str:
+    """
+    Find the best voice match for a character based on gender, age, and traits.
+    """
+    # Filter voices by gender
+    if gender == "masculine":
+        candidate_voices = {k: v for k, v in VOICE_DATABASE.items() if v["gender"] == "masculine"}
+    elif gender == "feminine":
+        candidate_voices = {k: v for k, v in VOICE_DATABASE.items() if v["gender"] == "feminine"}
+    else:
+        # If gender is unknown, use all voices
+        candidate_voices = VOICE_DATABASE
+
+    # Remove already used voices
+    available_voices = {k: v for k, v in candidate_voices.items() if k not in used_voices}
+
+    # If no available voices, use all voices (allow reuse)
+    if not available_voices:
+        available_voices = candidate_voices
+
+    # Score voices based on age match and traits
+    best_voice = None
+    best_score = -1
+
+    for voice_id, voice_data in available_voices.items():
+        score = 0
+
+        # Age matching
+        if voice_data["age_group"] == age:
+            score += 3
+        elif (age == "young" and voice_data["age_group"] == "young_adult") or \
+             (age == "young_adult" and voice_data["age_group"] == "adult"):
+            score += 2
+        elif (age == "mature" and voice_data["age_group"] == "adult"):
+            score += 2
+
+        # Trait matching
+        for trait in traits:
+            if trait in voice_data["characteristics"]:
+                score += 1
+            if trait in voice_data["use_cases"]:
+                score += 1
+
+        # Special cases
+        if "authoritative" in traits and "authority" in voice_data["use_cases"]:
+            score += 2
+        if "calm" in traits and "calm" in voice_data["characteristics"]:
+            score += 2
+        if "storytelling" in voice_data["use_cases"] and char_name == "NARRATOR":
+            score += 3
+
+        if score > best_score:
+            best_score = score
+            best_voice = voice_id
+
+    # Fallback to first available voice
+    if not best_voice:
+        best_voice = list(available_voices.keys())[0]
+
+    return best_voice
+
+def display_voice_mapping_summary(characters: Dict[str, Dict[str, Any]], voice_map: Dict[str, str]):
+    """
+    Display a comprehensive summary of the voice mapping.
+    """
+    print("\n" + "="*80)
+    print("🎭 CHARACTER VOICE MAPPING SUMMARY")
+    print("="*80)
+
+    for char_name, char_data in characters.items():
+        voice_id = voice_map.get(char_name, "unknown")
+        voice_info = VOICE_DATABASE.get(voice_id, {})
+
+        print(f"\n📝 {char_name}")
+        print(f"   Lines: {char_data['line_count']}")
+        print(f"   Gender: {char_data['estimated_gender']}")
+        print(f"   Age: {char_data['estimated_age']}")
+        if char_data['characteristics']:
+            print(f"   Traits: {', '.join(char_data['characteristics'])}")
+
+        print(f"   🎤 Voice: {voice_id}")
+        if voice_info:
+            print(f"      Gender: {voice_info.get('gender', 'unknown')}")
+            print(f"      Age Group: {voice_info.get('age_group', 'unknown')}")
+            print(f"      Accent: {voice_info.get('accent', 'unknown')}")
+            print(f"      Characteristics: {', '.join(voice_info.get('characteristics', []))}")
+            print(f"      Use Cases: {', '.join(voice_info.get('use_cases', []))}")
+
+    print("\n" + "="*80)
+
+def get_available_voices_by_gender(gender: str = None) -> Dict[str, Dict[str, Any]]:
+    """
+    Get available voices filtered by gender.
+
+    Args:
+        gender: "masculine", "feminine", or None for all voices
+
+    Returns:
+        Dictionary of voice models matching the criteria
+    """
+    if gender:
+        return {k: v for k, v in VOICE_DATABASE.items() if v["gender"] == gender}
+    return VOICE_DATABASE
+
+def list_available_voices():
+    """
+    List all available Deepgram Aura voices with their characteristics.
+    """
+    print("\n" + "="*80)
+    print("🎤 AVAILABLE DEEPGRAM AURA VOICES")
+    print("="*80)
+
+    # Group by gender
+    masculine_voices = get_available_voices_by_gender("masculine")
+    feminine_voices = get_available_voices_by_gender("feminine")
+
+    print(f"\n👨 MASCULINE VOICES ({len(masculine_voices)}):")
+    for voice_id, voice_info in masculine_voices.items():
+        print(f"   • {voice_id}")
+        print(f"     Age: {voice_info['age_group']} | Accent: {voice_info['accent']}")
+        print(f"     Characteristics: {', '.join(voice_info['characteristics'])}")
+        print(f"     Use Cases: {', '.join(voice_info['use_cases'])}")
+        print()
+
+    print(f"\n👩 FEMININE VOICES ({len(feminine_voices)}):")
+    for voice_id, voice_info in feminine_voices.items():
+        print(f"   • {voice_id}")
+        print(f"     Age: {voice_info['age_group']} | Accent: {voice_info['accent']}")
+        print(f"     Characteristics: {', '.join(voice_info['characteristics'])}")
+        print(f"     Use Cases: {', '.join(voice_info['use_cases'])}")
+        print()
+
+    print("="*80)
 
 def extract_partial_script(response_text):
     """
@@ -279,11 +646,11 @@ Return the complete JSON array without any additional text or formatting.
 def generate_story_images(story_text: str, max_images: int = 5) -> List[Dict[str, str]]:
     """
     Generate images for a story using AI.
-    
+
     Args:
         story_text: The story text to generate images for
         max_images: Maximum number of images to generate
-        
+
     Returns:
         List of dictionaries containing scene data and image paths
     """
@@ -291,14 +658,14 @@ def generate_story_images(story_text: str, max_images: int = 5) -> List[Dict[str
         print(f"🎨 Starting image generation for story...")
         generator = StoryImageGenerator()
         images = generator.generate_story_images(story_text, max_images)
-        
+
         if images:
             print(f"✅ Successfully generated {len(images)} story images")
             return images
         else:
             print("❌ No images were generated")
             return []
-            
+
     except Exception as e:
         print(f"❌ Error generating story images: {e}")
         return []
@@ -334,6 +701,21 @@ def build_audio_drama(story_text: str = None, drama_script: List[Dict[str, str]]
         if not script_to_use:
             print("❌ No script available for audio generation")
             return False
+
+        # --- STEP 1: Identify Characters and Create Voice Map ---
+        print("\n🔍 Analyzing characters in the script...")
+        characters = identify_characters(script_to_use)
+
+        print(f"\n📊 Found {len(characters)} unique characters:")
+        for char_name, char_data in characters.items():
+            print(f"   • {char_name}: {char_data['line_count']} lines")
+
+        print("\n🎭 Creating intelligent voice mapping...")
+        global VOICE_MAP
+        VOICE_MAP = create_intelligent_voice_map(characters)
+
+        # Display comprehensive voice mapping summary
+        display_voice_mapping_summary(characters, VOICE_MAP)
 
         # Initialize the Deepgram Client with API key
         deepgram = DeepgramClient(api_key=DEEPGRAM_API_KEY)
@@ -524,10 +906,11 @@ if __name__ == "__main__":
     print("1. Convert story text to audio drama (using Gemini)")
     print("2. Convert existing script to audio drama")
     print("3. Use default DRAMA_SCRIPT")
+    print("4. List available Deepgram Aura voices")
     print()
 
     try:
-        choice = input("Enter your choice (1-3): ").strip()
+        choice = input("Enter your choice (1-4): ").strip()
 
         if choice == "1":
             # Demo: Story to Audio Drama
@@ -544,6 +927,9 @@ if __name__ == "__main__":
                 print(f"📁 Check '{FINAL_FILE}' for the final audio drama")
             else:
                 print("\n❌ Failed to generate audio drama")
+        elif choice == "4":
+            # List available voices
+            list_available_voices()
         else:
             print("❌ Invalid choice. Using default DRAMA_SCRIPT...")
             build_audio_drama()
