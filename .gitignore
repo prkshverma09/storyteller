@@ -161,3 +161,9 @@ final_drama*.wav
 test_combined.wav
 *.wav
 *.mp3
+
+# Generated images
+story_images/
+*.png
+*.jpg
+*.jpeg
