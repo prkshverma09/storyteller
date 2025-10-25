@@ -89,6 +89,9 @@ def get_audio_file_download_link(file_path, link_text="Download Audio"):
 
 def main():
     """Main Streamlit application."""
+    
+    # Check API keys
+    google_key, deepgram_key = check_api_keys()
 
     # Header
     st.markdown("""
@@ -99,45 +102,9 @@ def main():
     </div>
     """, unsafe_allow_html=True)
 
-    # Sidebar for configuration
+    # Sidebar for example stories
     with st.sidebar:
-        st.header("⚙️ Configuration")
-
-        # Check API keys
-        google_key, deepgram_key = check_api_keys()
-
-        if google_key:
-            st.success("✅ Google API Key Found")
-        else:
-            st.error("❌ Google API Key Missing")
-            st.info("Set GOOGLE_API_KEY environment variable")
-
-        if deepgram_key:
-            st.success("✅ Deepgram API Key Found")
-        else:
-            st.error("❌ Deepgram API Key Missing")
-            st.info("Set DEEPGRAM_API_KEY environment variable")
-
-        st.markdown("---")
-
-        # Voice settings
-        st.subheader("🎤 Voice Settings")
-        narrator_voice = st.selectbox(
-            "Narrator Voice",
-            ["aura-asteria-en", "aura-luna-en"],
-            index=0
-        )
-
-        character_voice = st.selectbox(
-            "Character Voice",
-            ["aura-luna-en", "aura-asteria-en"],
-            index=0
-        )
-
-        st.markdown("---")
-
-        # Example stories
-        st.subheader("📚 Example Stories")
+        st.header("📚 Example Stories")
         example_stories = {
             "Fantasy Adventure": """
             Princess Luna was exploring the enchanted forest when she discovered a
@@ -167,8 +134,19 @@ def main():
             st.session_state.story_text = example_stories[selected_example]
             st.rerun()
 
+    # API Key Status
+    if google_key and deepgram_key:
+        st.success("✅ All API keys configured - Ready to generate audio dramas!")
+    else:
+        missing_keys = []
+        if not google_key:
+            missing_keys.append("Google API Key")
+        if not deepgram_key:
+            missing_keys.append("Deepgram API Key")
+        st.error(f"❌ Missing API keys: {', '.join(missing_keys)}. Please set them in your environment.")
+
     # Main content area
-    col1, col2 = st.columns([2, 1])
+    col1, col2 = st.columns([3, 1])
 
     with col1:
         st.subheader("📝 Enter Your Story")
@@ -312,34 +290,6 @@ def main():
                         st.error(f"❌ Error: {str(e)}")
 
     with col2:
-        st.subheader("ℹ️ How It Works")
-
-        st.markdown("""
-        <div class="info-box">
-        <h4>🎭 StoryTeller Process:</h4>
-        <ol>
-        <li><strong>Story Input:</strong> Enter your story text</li>
-        <li><strong>AI Conversion:</strong> Google Gemini converts story to drama script</li>
-        <li><strong>Character Assignment:</strong> AI assigns characters and dialogue</li>
-        <li><strong>Audio Generation:</strong> Deepgram creates voice audio</li>
-        <li><strong>Final Drama:</strong> Combined into complete audio drama</li>
-        </ol>
-        </div>
-        """, unsafe_allow_html=True)
-
-        st.markdown("""
-        <div class="info-box">
-        <h4>✨ Features:</h4>
-        <ul>
-        <li>AI-powered story conversion</li>
-        <li>Multiple character voices</li>
-        <li>Professional audio quality</li>
-        <li>Instant preview and download</li>
-        <li>No technical knowledge required</li>
-        </ul>
-        </div>
-        """, unsafe_allow_html=True)
-
         # Recent files
         if os.path.exists("final_drama.wav"):
             st.subheader("🎧 Recent Audio")
